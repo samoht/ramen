@@ -34,7 +34,7 @@ let errors () =
   is_error "only a delimiter" (F.of_string "---");
   is_error "invalid YAML" (F.of_string "---\ntitle: [a\n---\n");
   is_error "not a mapping" (F.of_string "---\n- a\n- b\n---\n");
-  is_error "a number as metadata" (F.of_yaml (`Float 1.))
+  is_error "a string as metadata" (F.of_yaml (`String "1"))
 
 let fields () =
   let m, _ =
@@ -64,13 +64,16 @@ let fields () =
   Alcotest.(check (list string)) "list" [ "a"; "b" ] (ok (F.strings "list" m));
   Alcotest.(check (list string)) "missing list" [] (ok (F.strings "absent" m));
   Alcotest.(check (option bool)) "bool" (Some true) (ok (F.bool "draft" m));
-  is_error "number as a string" (F.string "year" m);
+  Alcotest.(check (option string))
+    "a number is a string" (Some "2024")
+    (ok (F.string "year" m));
   is_error "string as a bool" (F.bool "title" m);
   is_error "malformed date" (F.date "title" m);
-  is_error "number in a list" (F.strings "year" m)
+  is_error "list as a string" (F.string "list" m);
+  is_error "list as a bool" (F.bool "list" m)
 
 let error_names_field () =
-  let m, _ = ok (F.of_string "---\nyear: 2024\n---\n") in
+  let m, _ = ok (F.of_string "---\nyear: [2024]\n---\n") in
   match F.string "year" m with
   | Ok _ -> Alcotest.fail "no error"
   | Error (`Msg e) ->
