@@ -54,16 +54,19 @@ let without_query base =
   in
   String.sub base 0 (go 0)
 
+let without_fragment base =
+  match String.index_opt base '#' with
+  | Some i -> String.sub base 0 i
+  | None -> base
+
 let resolve ~base v =
   if
-    v = ""
-    || v.[0] = '#'
-    || has_scheme v
-    || (String.length v > 1 && v.[0] = '/' && v.[1] = '/')
+    v = "" || has_scheme v || (String.length v > 1 && v.[0] = '/' && v.[1] = '/')
   then v
   else
     let origin = String.sub base 0 (authority_end base) in
-    if v.[0] = '/' then origin ^ v
+    if v.[0] = '#' then without_fragment base ^ v
+    else if v.[0] = '/' then origin ^ v
     else if v.[0] = '?' then without_query base ^ v
     else
       let path = without_query base in
@@ -74,47 +77,76 @@ let resolve ~base v =
       in
       dir ^ v
 
-let is_space = function ' ' | '\t' | '\n' | '\r' -> true | _ -> false
+(* -- Item content ------------------------------------------------------- *)
 
-(* Rewrite the value of every [href] and [src] attribute. An attribute starts
-   after white space, so [data-src] is left alone. *)
-let absolutise ~base html =
-  let n = String.length html in
-  let b = Buffer.create (n + 64) in
-  let attr_at i =
-    List.find_opt
-      (fun name ->
-        let l = String.length name in
-        i + l + 1 < n
-        && String.sub html i l = name
-        && html.[i + l] = '='
-        && (html.[i + l + 1] = '"' || html.[i + l + 1] = '\''))
-      [ "href"; "src" ]
+(* A feed reader drops iframes: link to the video instead, at its watch page for
+   an embedded YouTube video. *)
+let video_url src =
+  let prefixes =
+    [
+      "https://www.youtube.com/embed/";
+      "https://www.youtube-nocookie.com/embed/";
+    ]
   in
-  let rec go i =
-    if i < n then
-      match if i > 0 && is_space html.[i - 1] then attr_at i else None with
-      | None ->
-          Buffer.add_char b html.[i];
-          go (i + 1)
-      | Some name -> (
-          let quote = html.[i + String.length name + 1] in
-          let start = i + String.length name + 2 in
-          match String.index_from_opt html start quote with
-          | None ->
-              Buffer.add_string b (String.sub html i (n - i));
-              go n
-          | Some stop ->
-              let value = String.sub html start (stop - start) in
-              Buffer.add_string b name;
-              Buffer.add_char b '=';
-              Buffer.add_char b quote;
-              Buffer.add_string b (resolve ~base value);
-              Buffer.add_char b quote;
-              go (stop + 1))
+  match
+    List.find_opt (fun prefix -> String.starts_with ~prefix src) prefixes
+  with
+  | None -> src
+  | Some prefix ->
+      let id =
+        String.sub src (String.length prefix)
+          (String.length src - String.length prefix)
+      in
+      let id =
+        match String.index_opt id '?' with
+        | Some i -> String.sub id 0 i
+        | None -> id
+      in
+      "https://www.youtube.com/watch?v=" ^ id
+
+let video_link src =
+  let p = (Markup.Ns.html, "p") and a = (Markup.Ns.html, "a") in
+  [
+    `Start_element (p, []);
+    `Start_element (a, [ (("", "href"), video_url src) ]);
+    `Text [ "Watch the video" ];
+    `End_element;
+    `End_element;
+  ]
+
+(* The HTML of an item as a feed reader needs it, which shows it away from the
+   page: [href] and [src] made absolute against [base], iframes replaced by a
+   link, and [style] attributes, which readers strip, removed. The content is
+   parsed, so text that only looks like an attribute, as in a code example, is
+   left alone. *)
+let item_html ~base html =
+  let attribute (((_, name) as key), value) =
+    match name with
+    | "style" -> None
+    | "href" | "src" -> Some (key, resolve ~base value)
+    | _ -> Some (key, value)
   in
-  go 0;
-  Buffer.contents b
+  let rec skip_frame = function
+    | `End_element :: rest -> rest
+    | _ :: rest -> skip_frame rest
+    | [] -> []
+  in
+  let rec go acc = function
+    | [] -> List.rev acc
+    | `Start_element ((_, "iframe"), attrs) :: rest ->
+        let src = List.assoc_opt ("", "src") attrs in
+        let link =
+          match src with None -> [] | Some s -> video_link (resolve ~base s)
+        in
+        go (List.rev_append link acc) (skip_frame rest)
+    | `Start_element (name, attrs) :: rest ->
+        go (`Start_element (name, List.filter_map attribute attrs) :: acc) rest
+    | s :: rest -> go (s :: acc) rest
+  in
+  Markup.string html
+  |> Markup.parse_html ~context:(`Fragment "body")
+  |> Markup.signals |> Markup.to_list |> go [] |> Markup.of_list
+  |> Markup.write_html |> Markup.to_string
 
 (* -- Values ------------------------------------------------------------- *)
 
@@ -142,7 +174,7 @@ let add_item b (i : item) =
   List.iter (element b "category") i.categories;
   element b "pubDate" (Date.to_rfc822 i.date);
   Printf.bprintf b "<description>%s</description>\n"
-    (Xml.cdata (absolutise ~base:i.link i.content));
+    (Xml.cdata (item_html ~base:i.link i.content));
   Buffer.add_string b "</item>\n"
 
 let newest items =
