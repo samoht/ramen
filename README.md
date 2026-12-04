@@ -1,137 +1,48 @@
-# Ramen 🍜
+# Ramen
 
-<div align="center">
-  <img src="data/images/ramen.jpg" alt="Ramen" width="150">
-</div>
+Ramen is the OCaml library shared by [tarides.com](https://tarides.com),
+[parsimoni.co](https://parsimoni.co) and
+[gazagnaire.org](https://gazagnaire.org). A site describes its posts and
+pages as OCaml values; ramen derives what follows from them.
 
-A type-safe static site generator built with OCaml, designed for both
-content creators and OCaml developers.
+The library is being extracted from the three sites. What exists today:
 
-Ramen provides a command-line tool for building content-heavy static sites
-with a focus on data validation and consistency. It also exposes its core
-logic as an OCaml library for developers who need more control.
+- `Ramen.Date`: calendar days, as front matter writes them and as RFC 822
+  feeds need them.
+- `Ramen.Frontmatter`: the YAML header of a Markdown file, or an entry of an
+  index file, with typed accessors that report malformed fields.
+- `Ramen.Post`: the fields every site's posts share, read from front matter.
+- `Ramen.Feed`: RSS 2.0, escaped, with absolute links in item content.
+- `Ramen.Sitemap` and `Ramen.Robots`.
 
-## Demo
+[ARCHITECTURE.md](ARCHITECTURE.md) is the design the rest of the extraction
+follows, and [docs/survey.md](docs/survey.md) the comparison of the three
+sites it rests on.
 
-🌐 [**View Example Site**](_site/index.html) – Generated from the content
-in this repository
-
-## Target Audience
-
-Ramen is for two groups of people:
-
-1.  **CLI Users (Content Creators):** If you want to build a blog or static
-    site without writing any OCaml, you can use the `ramen` command-line
-    tool. You write content in Markdown and configure your site with simple
-    YAML files.
-2.  **Library Users (OCaml Developers):** If you're an OCaml developer, you
-    can use Ramen as a library to add content-driven pages to a larger web
-    project (e.g., a Dream application). You get full, type-safe control
-    over the data and HTML generation.
-
----
-
-## For CLI Users
-
-### Features
-
-- **Simple, file-based content:** Write posts in Markdown, manage data
-  in YAML.
-- **Content validation:** The build process checks your content for
-  missing fields or incorrect formats, preventing broken pages.
-- **Modern tooling:** A simple CLI with `init`, `build`, and `serve`
-  commands.
-- **Built-in styling:** Clean, professional design with no configuration
-  required.
-
-## Installation
-
-### From Source
-
-```bash
-# Clone the repository
-git clone https://github.com/samoht/ramen.git
-cd ramen
-
-# Install dependencies
-dune pkg lock                           # for dune package management
-# OR
-opam install . --deps-only . -t        # for opam users
-
-# Build and install
-dune build
-dune install    # installs the `ramen` binary into your current opam switch
-```
-
-### Requirements
-
-- OCaml ≥ 5.0
-- Dune ≥ 3.0
-- Standard OCaml web libraries (dependencies handled by opam/dune)
-
-## Quick Start
-
-1.  **Create a new site:**
-    ```bash
-    ramen init my-blog
-    cd my-blog
-    ```
-
-3.  **Start the development server:**
-    ```bash
-    ramen serve
-    ```
-    Your site is now available at `http://localhost:8080`. The server will
-    automatically rebuild the site when you change any content.
-
----
-
-## For Library Users
-
-### Features
-
-- **Data-driven core:** A powerful core library for loading and
-  validating structured content from files.
-- **Type-safe HTML generation:** Uses OCaml's type system to generate HTML
-  with compile-time validation, preventing common web development errors.
-- **Seamless integration:** Designed to be used within other OCaml applications.
-
-### How It Works
-
-Ramen's architecture is data-driven:
-
-1.  **Load:** The `Data` module reads Markdown and YAML files from your
-    `data/` directory.
-2.  **Validate:** Built-in validation checks the loaded data for consistency
-    and completeness. Errors are reported with clear, file-specific messages.
-3.  **Generate:** The `Engine` module orchestrates the process and generates
-    the final static assets.
-
-This in-memory model provides the type-safety of the original design
-without the complex code-generation build step.
-
-### Example Usage (in a Dream app)
+## Example
 
 ```ocaml
-(* my_dream_app.ml *)
-
-let () =
-  (* 1. Use Ramen to build the static part of your site on startup *)
-  let _ = Ramen.Build.run ~data_dir:"docs" ~output_dir:"_site/docs" 
-                         ~theme:"default" in
-
-  (* 2. Serve the generated files alongside your dynamic routes *)
-  Dream.run @@ Dream.router [
-    Dream.get "/docs/**" (Dream.static "_site/docs");
-    Dream.get "/" (fun _ -> Dream.html "My dynamic homepage!");
-    (* ... other dynamic routes ... *)
-  ]
+let feed posts =
+  let item post =
+    let link = "https://example.org/blog/" ^ Ramen.Post.slug post ^ "/" in
+    Ramen.Feed.item ~title:(Ramen.Post.title post) ~link
+      ~date:(Ramen.Post.date post) ~authors:(Ramen.Post.authors post)
+      (render_html (Ramen.Post.body post))
+  in
+  Ramen.Feed.v ~title:"Example" ~link:"https://example.org"
+    ~self:"https://example.org/feed.xml" (List.map item posts)
+  |> Ramen.Feed.to_rss
 ```
 
-## Contributing
+## Building
 
-Contributions are welcome! Please see the `TODO/` directory for the
-project's roadmap and open issues.
+Ramen's dependencies are all released on opam:
+
+```shell
+opam install . --deps-only --with-test
+dune build
+dune test
+```
 
 ## AI Transparency
 
