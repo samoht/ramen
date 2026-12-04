@@ -20,5 +20,6 @@
   (ocaml
    (>= 4.14))
   ptime
+  yaml
   (alcotest :with-test)
   (markup :with-test)))

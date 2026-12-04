@@ -1,3 +1,10 @@
 let () =
   Alcotest.run "ramen"
-    [ Test_date.suite; Test_feed.suite; Test_sitemap.suite; Test_robots.suite ]
+    [
+      Test_date.suite;
+      Test_feed.suite;
+      Test_sitemap.suite;
+      Test_robots.suite;
+      Test_frontmatter.suite;
+      Test_post.suite;
+    ]
