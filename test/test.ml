@@ -1,1 +1,3 @@
-let () = Alcotest.run "ramen" [ Test_date.suite; Test_feed.suite ]
+let () =
+  Alcotest.run "ramen"
+    [ Test_date.suite; Test_feed.suite; Test_sitemap.suite; Test_robots.suite ]
