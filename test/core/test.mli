@@ -1,1 +1,0 @@
-(** Core module test runner *)
