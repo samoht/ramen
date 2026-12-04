@@ -11,6 +11,9 @@ bug-reports: "https://github.com/samoht/ramen/issues"
 depends: [
   "dune" {>= "3.16"}
   "ocaml" {>= "4.14"}
+  "ptime"
+  "alcotest" {with-test}
+  "markup" {with-test}
   "odoc" {with-doc}
 ]
 build: [
