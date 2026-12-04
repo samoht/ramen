@@ -21,4 +21,6 @@
    (>= 4.14))
   ptime
   (alcotest :with-test)
+  (yaml :with-test)
+  (fmt :with-test)
   (markup :with-test)))
