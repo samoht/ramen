@@ -1,4 +1,4 @@
-type t = (string * Yaml.value) list
+type t = (string * Yaml.t) list
 
 let empty = []
 let error fmt = Printf.ksprintf (fun s -> Error (`Msg s)) fmt
@@ -45,7 +45,7 @@ let of_string s =
         let header = String.sub s start (i - start) in
         let body = if j >= n then "" else String.sub s (j + 1) (n - j - 1) in
         let* yaml =
-          match Yaml.of_string header with
+          match Yaml.of_string ~line:2 header with
           | Ok v -> Ok v
           | Error (`Msg e) ->
               error "the metadata header is not valid YAML: %s" e
@@ -58,8 +58,6 @@ let find k t = List.assoc_opt k t
 
 let kind = function
   | `Null -> "null"
-  | `Bool _ -> "a boolean"
-  | `Float _ -> "a number"
   | `String _ -> "a string"
   | `A _ -> "a list"
   | `O _ -> "a mapping"
@@ -93,8 +91,10 @@ let strings k t =
 let bool k t =
   match find k t with
   | None | Some `Null -> Ok None
-  | Some (`Bool b) -> Ok (Some b)
-  | Some v -> expected k "a boolean" v
+  | Some (`String ("true" | "True" | "TRUE")) -> Ok (Some true)
+  | Some (`String ("false" | "False" | "FALSE")) -> Ok (Some false)
+  | Some (`String s) -> error "%s: expected true or false, got %S" k s
+  | Some v -> expected k "true or false" v
 
 let date k t =
   let* s = string k t in

@@ -12,8 +12,9 @@ depends: [
   "dune" {>= "3.16"}
   "ocaml" {>= "4.14"}
   "ptime"
-  "yaml"
   "alcotest" {with-test}
+  "yaml" {with-test}
+  "fmt" {with-test}
   "markup" {with-test}
   "odoc" {with-doc}
 ]

@@ -107,7 +107,7 @@ let gazagnaire_post () =
         ("slug", `String "eio-fs-net");
         ("tags", `A [ `String "ocaml" ]);
         ("repos", `A [ `String "samoht/ocaml-eio-chaos" ]);
-        ("draft", `Bool true);
+        ("draft", `String "true");
       ]
   in
   let m = ok (Ramen.Frontmatter.of_yaml entry) in

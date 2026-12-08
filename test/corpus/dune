@@ -1,0 +1,7 @@
+; Compares Ramen.Yaml with the yaml library on real files:
+;   dune exec test/corpus/compare.exe -- FILE...
+; Markdown files are compared on their front matter.
+
+(executable
+ (name compare)
+ (libraries ramen yaml fmt))

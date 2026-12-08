@@ -5,6 +5,7 @@ let () =
       Test_feed.suite;
       Test_sitemap.suite;
       Test_robots.suite;
+      Test_yaml.suite;
       Test_frontmatter.suite;
       Test_post.suite;
     ]
