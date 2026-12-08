@@ -2,4 +2,4 @@
  (name ramen)
  (public_name ramen)
  (private_modules xml)
- (libraries ptime))
+ (libraries ptime markup))

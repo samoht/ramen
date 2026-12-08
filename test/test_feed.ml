@@ -45,9 +45,10 @@ let well_formed () =
     "creator" [ "A & B" ]
     (Xml_check.texts ~element:"creator" rss)
 
-(* A body that quotes "]]>" must not end its CDATA section early. *)
+(* A body that quotes "]]>" must not end its CDATA section early. Text is
+   written with ">" escaped, but an attribute value keeps it. *)
 let cdata () =
-  let body = "<pre>a]]>b]]]>c</pre>" in
+  let body = {|<a title="a]]>b]]]>c">x</a>|} in
   Alcotest.(check string) "content" body (content_of body)
 
 let absolute_links () =
@@ -59,22 +60,38 @@ let absolute_links () =
   check "root-relative" {|<a href="/about/">x</a>|}
     {|<a href="https://example.org/about/">x</a>|};
   check "single quotes" {|<a href='/about/'>x</a>|}
-    {|<a href='https://example.org/about/'>x</a>|};
+    {|<a href="https://example.org/about/">x</a>|};
   check "absolute" {|<a href="https://other.org/y">x</a>|}
     {|<a href="https://other.org/y">x</a>|};
   check "scheme-relative" {|<img src="//cdn.org/a.png">|}
     {|<img src="//cdn.org/a.png">|};
-  check "fragment" {|<a href="#notes">x</a>|} {|<a href="#notes">x</a>|};
+  check "fragment" {|<a href="#notes">x</a>|}
+    {|<a href="https://example.org/blog/post.html#notes">x</a>|};
   check "mailto" {|<a href="mailto:a@example.org">x</a>|}
     {|<a href="mailto:a@example.org">x</a>|};
   check "data attribute" {|<img data-src="a.png">|} {|<img data-src="a.png">|};
   check "text" {|<p>src="a.png"</p>|} {|<p>src="a.png"</p>|};
+  check "code example" {|<pre><code>&lt;script src="a.js"&gt;</code></pre>|}
+    {|<pre><code>&lt;script src="a.js"&gt;</code></pre>|};
   check ~link:"https://example.org/blog/post/" "directory link"
     {|<img src="a.png">|} {|<img src="https://example.org/blog/post/a.png">|};
   check ~link:"https://example.org" "link without a path" {|<img src="a.png">|}
     {|<img src="https://example.org/a.png">|};
   check ~link:"https://example.org/blog/?page=2" "link with a query"
     {|<a href="next">x</a>|} {|<a href="https://example.org/blog/next">x</a>|}
+
+let frames_and_styles () =
+  let check msg input expected =
+    Alcotest.(check string) msg expected (content_of input)
+  in
+  check "youtube"
+    {|<iframe src="https://www.youtube-nocookie.com/embed/abc" frameborder="0"></iframe>|}
+    {|<p><a href="https://www.youtube.com/watch?v=abc">Watch the video</a></p>|};
+  check "other frame" {|<iframe src="/demo/"></iframe>|}
+    {|<p><a href="https://example.org/demo/">Watch the video</a></p>|};
+  check "style"
+    {|<div style="position: relative"><p style="color:red">x</p></div>|}
+    {|<div><p>x</p></div>|}
 
 let guid () =
   let rss = feed [ item "" ] in
@@ -129,6 +146,7 @@ let suite =
       Alcotest.test_case "well-formed" `Quick well_formed;
       Alcotest.test_case "cdata" `Quick cdata;
       Alcotest.test_case "absolute links" `Quick absolute_links;
+      Alcotest.test_case "frames and styles" `Quick frames_and_styles;
       Alcotest.test_case "guid" `Quick guid;
       Alcotest.test_case "channel" `Quick channel;
       Alcotest.test_case "empty" `Quick empty;

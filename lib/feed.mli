@@ -18,9 +18,13 @@ val item :
   string ->
   item
 (** [item ~title ~link ~date content] is the item for the page at the absolute
-    URL [link], published on [date], whose HTML is [content]. Root-relative and
-    relative [href] and [src] attributes in [content] are made absolute against
-    [link], as a feed reader has no base URL to resolve them with.
+    URL [link], published on [date], whose HTML is [content]. A feed reader
+    shows [content] away from the page, so it is rewritten for that: relative
+    [href] and [src] attributes, fragments included, are made absolute against
+    [link]; each [iframe], which readers drop, becomes a link to what it
+    embedded (the watch page, for a YouTube video); and [style] attributes,
+    which readers strip, are removed. [content] is parsed as HTML, so text that
+    only looks like markup, as in a code example, is left as it is.
 
     [id] (defaults to [link]) is the item's [guid]: readers recognise an item
     they have seen by it, so a site whose URLs changed passes the old one.
