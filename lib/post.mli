@@ -9,7 +9,8 @@
     - [tags]: a list or a comma-separated string, lowercased;
     - [description], [image], [image-alt]: strings;
     - [draft]: a boolean, defaults to [false];
-    - [link]: the original URL of a post published elsewhere first.
+    - [link]: the original URL of a post published elsewhere first;
+    - [updated]: the day the post's substance last changed, after [date].
 
     Every other field stays in {!meta}, for the site to read. *)
 
@@ -25,6 +26,7 @@ val v :
   ?image_alt:string ->
   ?draft:bool ->
   ?link:string ->
+  ?updated:Date.t ->
   ?meta:Frontmatter.t ->
   title:string ->
   date:Date.t ->
@@ -32,7 +34,9 @@ val v :
   t
 (** [v ~title ~date body] is the post [title] of [date] whose Markdown is
     [body]; the optional arguments are the fields of the same name, [meta]
-    (defaults to {!Frontmatter.empty}) the post's full metadata. *)
+    (defaults to {!Frontmatter.empty}) the post's full metadata.
+
+    @raise Invalid_argument if [updated] is not after [date]. *)
 
 val of_frontmatter :
   body:string -> Frontmatter.t -> (t, [ `Msg of string ]) result
@@ -75,6 +79,13 @@ val draft : t -> bool
 
 val link : t -> string option
 (** [link p] is the original URL of [p], if it was published elsewhere first. *)
+
+val updated : t -> Date.t option
+(** [updated p] is the day the substance of [p] last changed, if it changed
+    after {!date}. *)
+
+val lastmod : t -> Date.t
+(** [lastmod p] is {!updated}, or {!date} if [p] was never updated. *)
 
 val meta : t -> Frontmatter.t
 (** [meta p] is the full metadata of [p], site-specific fields included. *)

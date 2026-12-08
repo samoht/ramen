@@ -165,7 +165,34 @@ let errors () =
     "---\ntitle: t\ndate: 01/02/2026\n---\n";
   error_on "draft not a bool" ~field:"draft"
     "---\ntitle: t\ndate: 2026-01-01\ndraft: maybe\n---\n";
-  error_on "no metadata" ~field:"title" "Just a body.\n"
+  error_on "no metadata" ~field:"title" "Just a body.\n";
+  error_on "updated on date" ~field:"updated"
+    "---\ntitle: t\ndate: 2026-01-01\nupdated: 2026-01-01\n---\n";
+  error_on "updated before date" ~field:"updated"
+    "---\ntitle: t\ndate: 2026-01-02\nupdated: 2026-01-01\n---\n"
+
+let updated () =
+  let p =
+    ok
+      (Ramen.Post.of_string
+         "---\ntitle: t\ndate: 2026-12-02\nupdated: 2026-12-08\n---\n")
+  in
+  let day = Alcotest.testable Ramen.Date.pp Ramen.Date.equal in
+  Alcotest.(check (option day))
+    "updated"
+    (Some (date "2026-12-08"))
+    (Ramen.Post.updated p);
+  Alcotest.(check day) "lastmod" (date "2026-12-08") (Ramen.Post.lastmod p);
+  let q = Ramen.Post.v ~title:"t" ~date:(date "2026-12-02") "" in
+  Alcotest.(check (option day)) "never updated" None (Ramen.Post.updated q);
+  Alcotest.(check day)
+    "lastmod is date" (date "2026-12-02") (Ramen.Post.lastmod q);
+  Alcotest.check_raises "v rejects updated on date"
+    (Invalid_argument "Post.v: updated 2026-12-02 is not after date 2026-12-02")
+    (fun () ->
+      ignore
+        (Ramen.Post.v ~updated:(date "2026-12-02") ~title:"t"
+           ~date:(date "2026-12-02") ""))
 
 let published () =
   let today = date "2026-12-04" in
@@ -208,6 +235,7 @@ let suite =
       Alcotest.test_case "tags" `Quick tags;
       Alcotest.test_case "slugs" `Quick slugs;
       Alcotest.test_case "errors" `Quick errors;
+      Alcotest.test_case "updated" `Quick updated;
       Alcotest.test_case "published" `Quick published;
       Alcotest.test_case "order" `Quick order;
     ] )
