@@ -104,7 +104,7 @@ responsive images on tarides.com) until a second site needs it.
 
 | Library | Package | Depends on | Does |
 |---------|---------|------------|------|
-| `ramen` | `ramen` | ptime, yaml, cmarkit, hilite, tw, tw.html | everything pure: content model, Markdown, head, pages, feeds, sitemap, stylesheet, the rendered file list |
+| `ramen` | `ramen` | ptime, cmarkit, hilite, tw, tw.html | everything pure: content model, Markdown, head, pages, feeds, sitemap, stylesheet, the rendered file list |
 | `ramen.unix` | `ramen` | `ramen`, unix | read assets from disk, write a site to a directory |
 | `ramen_dream` | `ramen-dream` | `ramen`, dream | serve a site |
 | `ramen.search` | `ramen` | brr, js_of_ocaml | the client-side filter, compiled by the site to JavaScript |
@@ -113,7 +113,7 @@ Dream lives in its own package so that a static site does not install it.
 
 ## Modules of `ramen`
 
-Implemented on the `framework` branch: `Date`, `Frontmatter`, `Post`, `Feed`,
+Implemented on the `framework` branch: `Date`, `Yaml`, `Frontmatter`, `Post`, `Feed`,
 `Sitemap`, `Robots`. The others are sketches; their signatures will change as
 the first site moves over.
 
@@ -133,6 +133,13 @@ module Date : sig
   val pp : Format.formatter -> t -> unit
 end
 
+module Yaml : sig
+  type t =
+    [ `Null | `String of string | `A of t list | `O of (string * t) list ]
+
+  val of_string : ?line:int -> string -> (t, [ `Msg of string ]) result
+end
+
 module Frontmatter : sig
   type t
   (** A YAML mapping: a post's metadata, from a Markdown header or from an
@@ -142,10 +149,10 @@ module Frontmatter : sig
   val of_string : string -> (t * string, [ `Msg of string ]) result
   (** The metadata and the body of a document. *)
 
-  val of_yaml : Yaml.value -> (t, [ `Msg of string ]) result
-  val to_yaml : t -> Yaml.value
+  val of_yaml : Yaml.t -> (t, [ `Msg of string ]) result
+  val to_yaml : t -> Yaml.t
   val keys : t -> string list
-  val find : string -> t -> Yaml.value option
+  val find : string -> t -> Yaml.t option
   val string : string -> t -> (string option, [ `Msg of string ]) result
   val strings : string -> t -> (string list, [ `Msg of string ]) result
   (** A YAML list or a comma-separated string. *)
@@ -186,6 +193,16 @@ A post is the fields every site has (survey §1); site-specific fields
 site. Authors are names; resolving a name to a team page is site data.
 `Frontmatter` reports malformed YAML as an error instead of rewriting it, as
 `Surgery` does today.
+
+`Yaml` reads the part of YAML the three sites write: block mappings and
+lists, flow lists and flow mappings of scalars, plain, quoted and block
+scalars, and comments. Every scalar is a string, so the reader of a field
+decides whether `2024` is a year or a title. Anything else (anchors, tags,
+nested flow collections, several documents) is an error naming its line.
+It replaces the `yaml` package, which binds libyaml through ctypes; the
+other pure-OCaml readers were nox-yaml, not on opam, and yamlx, under the
+AGPL. `test/corpus/compare.exe` checks it against the `yaml` package on the
+three sites' files: 291 documents, no difference.
 
 ### Markdown
 
