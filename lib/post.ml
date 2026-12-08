@@ -9,6 +9,7 @@ type t = {
   image_alt : string option;
   draft : bool;
   link : string option;
+  updated : Date.t option;
   meta : Frontmatter.t;
   body : string;
 }
@@ -44,7 +45,14 @@ let normalise_tags tags =
   |> List.rev
 
 let v ?slug ?(authors = []) ?(tags = []) ?description ?image ?image_alt
-    ?(draft = false) ?link ?(meta = Frontmatter.empty) ~title ~date body =
+    ?(draft = false) ?link ?updated ?(meta = Frontmatter.empty) ~title ~date
+    body =
+  (match updated with
+  | Some u when Date.compare u date <= 0 ->
+      invalid_arg
+        (Printf.sprintf "Post.v: updated %s is not after date %s"
+           (Date.to_string u) (Date.to_string date))
+  | _ -> ());
   let slug = match slug with Some s -> s | None -> fold_title title in
   {
     title;
@@ -57,6 +65,7 @@ let v ?slug ?(authors = []) ?(tags = []) ?description ?image ?image_alt
     image_alt;
     draft;
     link;
+    updated;
     meta;
     body;
   }
@@ -109,9 +118,19 @@ let of_frontmatter ~body m =
   let* image_alt = Frontmatter.string "image-alt" m in
   let* draft = Frontmatter.bool "draft" m in
   let* link = Frontmatter.string "link" m in
+  let* updated = Frontmatter.date "updated" m in
+  let* () =
+    match updated with
+    | Some u when Date.compare u date <= 0 ->
+        Error
+          (`Msg
+             (Printf.sprintf "updated: %s is not after date %s"
+                (Date.to_string u) (Date.to_string date)))
+    | _ -> Ok ()
+  in
   Ok
-    (v ?slug ~authors ~tags ?description ?image ?image_alt ?draft ?link ~meta:m
-       ~title ~date body)
+    (v ?slug ~authors ~tags ?description ?image ?image_alt ?draft ?link ?updated
+       ~meta:m ~title ~date body)
 
 let of_string s =
   let* m, body = Frontmatter.of_string s in
@@ -127,6 +146,8 @@ let image t = t.image
 let image_alt t = t.image_alt
 let draft t = t.draft
 let link t = t.link
+let updated t = t.updated
+let lastmod t = Option.value t.updated ~default:t.date
 let meta t = t.meta
 let body t = t.body
 let is_published ~today t = (not t.draft) && Date.compare t.date today <= 0
