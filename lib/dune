@@ -2,4 +2,4 @@
  (name ramen)
  (public_name ramen)
  (private_modules xml)
- (libraries ptime markup))
+ (libraries ptime markup jsont jsont.bytesrw))

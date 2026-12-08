@@ -8,4 +8,5 @@ let () =
       Test_yaml.suite;
       Test_frontmatter.suite;
       Test_post.suite;
+      Test_json_ld.suite;
     ]
