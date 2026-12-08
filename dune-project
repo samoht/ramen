@@ -18,4 +18,7 @@
   "Ramen is the library behind tarides.com, parsimoni.co and gazagnaire.org: a site describes its posts and pages as values, and ramen writes the feed, the sitemap and robots.txt from them.")
  (depends
   (ocaml
-   (>= 4.14))))
+   (>= 4.14))
+  ptime
+  (alcotest :with-test)
+  (markup :with-test)))

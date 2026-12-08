@@ -127,7 +127,7 @@ module Date : sig
   val v : int -> int -> int -> (t, [ `Msg of string ]) result
   val of_string : string -> (t, [ `Msg of string ]) result  (** YYYY-MM-DD *)
   val to_string : t -> string                                (** YYYY-MM-DD *)
-  val to_rfc822 : t -> string    (** "Tue, 02 Dec 2026 00:00:00 GMT" *)
+  val to_rfc822 : t -> string    (** "Wed, 02 Dec 2026 00:00:00 GMT" *)
   val equal : t -> t -> bool
   val compare : t -> t -> int
   val pp : Format.formatter -> t -> unit
