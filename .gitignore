@@ -14,21 +14,5 @@ _opam/
 # OS files
 .DS_Store
 
-# Log files
-logs.txt
-
-# Node.js dependencies
-node_modules/
-package*.json
-package-lock.json
-
-# Generated files
-data/css/main.css
-site
-_site/
-docs/
-ext/
-tailwind_test/
-
 # Claude AI files
 .claude
