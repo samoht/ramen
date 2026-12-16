@@ -113,7 +113,7 @@ responsive images on tarides.com) until a second site needs it.
 
 | Library | Package | Depends on | Does |
 |---------|---------|------------|------|
-| `ramen` | `ramen` | ptime, markup, cmarkit, hilite, tw, tw.html, jsont, jsont.bytesrw | everything pure: content model, Markdown, head, pages, feeds, sitemap, IndexNow manifest, stylesheet, the rendered file list |
+| `ramen` | `ramen` | ptime, markup, lambdasoup, cmarkit, hilite, tw, tw.html, jsont, jsont.bytesrw | everything pure: content model, Markdown, head, pages, feeds, sitemap, IndexNow manifest, stylesheet, the rendered file list |
 | `ramen.unix` | `ramen` | `ramen`, unix | read assets from disk, write a site to a directory |
 | `ramen_dream` | `ramen-dream` | `ramen`, dream | serve a site |
 | `ramen.search` | `ramen` | brr, js_of_ocaml | the client-side filter, compiled by the site to JavaScript |

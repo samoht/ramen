@@ -21,6 +21,7 @@
    (>= 4.14))
   ptime
   markup
+  lambdasoup
   jsont
   bytesrw
   (alcotest :with-test)

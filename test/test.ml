@@ -10,4 +10,5 @@ let () =
       Test_post.suite;
       Test_json_ld.suite;
       Test_indexnow.suite;
+      Test_html_to_markdown.suite;
     ]
