@@ -13,4 +13,5 @@ let () =
       Test_html_to_markdown.suite;
       Test_accept.suite;
       Test_llms_txt.suite;
+      Test_check.suite;
     ]
