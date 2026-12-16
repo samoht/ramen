@@ -41,7 +41,7 @@ val blog_posting :
   t
 (** [blog_posting ~url ~publisher ~image p] is the post [p] served at [url],
     published by the node named [publisher], with the cover image [image]:
-    [datePublished] is {!Post.date}, [dateModified] {!Post.updated}, [keywords]
+    [datePublished] is {!Post.date}, [dateModified] {!Post.lastmod}, [keywords]
     {!Post.tags}. Each of {!Post.authors} is a person whose URL is
     [author_url name] (defaults to none); a post without authors is credited to
     [publisher]. The headline is the title, cut on a word to 110 characters, the

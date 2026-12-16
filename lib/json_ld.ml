@@ -185,7 +185,7 @@ let blog_posting ?(author_url = fun _ -> None) ~url ~publisher ~image p =
   in
   Blog_posting
     (article_node ?description:(Post.description p)
-       ~date_published:(Post.date p) ?date_modified:(Post.updated p)
+       ~date_published:(Post.date p) ~date_modified:(Post.lastmod p)
        ~keywords:(Post.tags p) ~author ~url ~publisher ~title:(Post.title p)
        ~image ())
 
