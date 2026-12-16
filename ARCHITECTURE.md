@@ -252,7 +252,7 @@ module Json_ld : sig
   val organization : id:string -> name:string -> url:string ->
     ?logo:string -> ?same_as:string list -> unit -> t
   val blog_posting : url:string -> publisher:string -> image:string -> Post.t -> t
-  (** datePublished from [Post.date], dateModified from [Post.updated] *)
+  (** datePublished from [Post.date], dateModified from [Post.lastmod] *)
 
   val article : ?date_published:Date.t -> ?temporal_coverage:Date.t * Date.t option ->
     url:string -> publisher:string -> headline:string -> description:string ->

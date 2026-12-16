@@ -85,8 +85,9 @@ let authors () =
   let _, _, nodes = graph [ posting ~author_url p ] in
   match nodes with
   | [ post ] -> (
+      (* A post never updated was last modified when it was published. *)
       Alcotest.(check (option string))
-        "never updated" None
+        "never updated" (Some "2026-01-01")
         (str [ "dateModified" ] post);
       Alcotest.(check (option string))
         "no description" None
