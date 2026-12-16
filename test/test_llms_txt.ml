@@ -32,14 +32,14 @@ let empty_section () =
 
 let escaping () =
   let e =
-    entry ~title:"Arrays [and] lists" ~description:"Two\nlines."
+    entry ~title:"Arrays [and] *lists*" ~description:"Two\nlines."
       "https://example.org/a/"
   in
   Alcotest.(check string)
     "escaped"
     "# Example\n\n\
      ## Pages\n\n\
-     - [Arrays \\[and\\] lists](https://example.org/a/): Two lines.\n"
+     - [Arrays \\[and\\] \\*lists\\*](https://example.org/a/): Two lines.\n"
     (to_string ~title:"Example" [ section "Pages" [ e ] ])
 
 let suite =

@@ -8,17 +8,12 @@ let optional entries = section "Optional" entries
 let one_line s =
   String.map (function '\n' | '\r' -> ' ' | c -> c) s |> String.trim
 
-let escape s =
-  let b = Buffer.create (String.length s) in
-  String.iter
-    (fun c ->
-      (match c with '\\' | '[' | ']' -> Buffer.add_char b '\\' | _ -> ());
-      Buffer.add_char b c)
-    s;
-  Buffer.contents b
-
 let line e =
-  let link = Printf.sprintf "- [%s](%s)" (escape (one_line e.title)) e.url in
+  let link =
+    Printf.sprintf "- [%s](%s)"
+      (Html_to_markdown.escape (one_line e.title))
+      e.url
+  in
   match e.description with None -> link | Some d -> link ^ ": " ^ one_line d
 
 let to_string ?summary ?(details = []) ~title sections =
