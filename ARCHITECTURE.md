@@ -364,35 +364,60 @@ does the latter (survey §6). A page with no such date gets no `lastmod`.
 
 ```ocaml
 module Indexnow : sig
-  val key_file : key:string -> Page.t       (** served at /<key>.txt *)
+  val endpoint : string
+  val key_path : key:string -> string        (** /<key>.txt, serving the key *)
+  val manifest_path : string                 (** /indexnow-manifest.json *)
 
   type manifest
-  val manifest : Site.t -> manifest
-  (** the digest of each indexable page's body, by URL *)
+  val manifest : ?previous:manifest -> today:Date.t ->
+    (string * string) list -> manifest
+  (** the digest of each (URL, content) pair, dated by the deployment that
+      last changed it *)
 
-  val manifest_file : manifest -> Page.t    (** served at /indexnow-manifest.json *)
+  val manifest_to_string : manifest -> string
   val manifest_of_string : string -> (manifest, string) result
   val urls : manifest -> string list
+  val lastmod : manifest -> string -> Date.t option
   val changed : previous:manifest -> manifest -> string list
-  (** URLs new or changed since [previous] *)
+  (** URLs new, changed or removed since [previous] *)
 
   val body : host:string -> key:string -> string list -> string
+
+  val status_path : string                   (** /indexnow-status.json *)
+  type state = Waiting | Sending | Unchanged | Submitted | Refused | Failed
+             | No_manifest
+  type status
+  val status_to_string : status -> string
+  val status_of_string : string -> (status, string) result
 end
 ```
 
 IndexNow wants changed URLs only, and neither a server nor a static
 directory keeps state between deployments. So each deployment serves the
 manifest of its pages' digests, and the next one is compared with the live
-manifest, fetched before it replaces the live site. The digest is over the
-page's body, not the whole document: the head links the stylesheet at its
-digest URL, and a stylesheet change would otherwise mark every page as
-changed. Fetching the live manifest and posting the submission are I/O:
+manifest, fetched before it replaces the live site. The digest is over what
+the site passes as each page's content, not the whole document: the head
+links the stylesheet at its digest URL, and a change to the header or footer
+every page shares would otherwise date and resubmit every page. tarides.com
+passes the title, the description and the `<main>` element. Until `Site`
+exists the pages are given as (URL, content) pairs; `Site` will derive them.
+
+The manifest also dates each page: a page keeps its date while its digest is
+the same, and the deployment that changes it dates it with the `today` it is
+given. That date is the `lastmod` of a page the data does not date, since
+Google takes no IndexNow submission and reads `lastmod` instead. Without a
+previous manifest no page is dated, rather than every page dated today.
+
+Fetching the live manifest and posting the submission are I/O:
 `Ramen_dream` posts on the first request for the site's own host, reading the
 previous manifest from a file the image build fetched; a static site does
 both in its deploy script. Both requests retry, and reading the live site
 never fails a build: without a readable previous manifest (the site down, or
 an error page served in its place) every page is submitted, a superset of
-the changed ones, and the log says why. tarides.com#1257 is the first implementation
+the changed ones, and the log says why. The server serves a `status` record
+at `/indexnow-status.json`, so a submission can be checked without its log;
+ramen reads no clock, so the server gives its times. tarides.com#1257 is the
+first implementation, #1305 adds the status and #1306 the dates
 (`src/pages/indexnow.ml`, `src/indexnow`, `src/bin/indexnow.ml`).
 
 ### The site and its files
