@@ -256,6 +256,38 @@ unknown class). These need only the page list and apply to all three sites.
 G's external link checker is a writer's tool tied to its references file.
 **Accidental**: the checks exist in one site each.
 
+## 13. Search-engine audit of T
+
+An Ahrefs site audit of T (crawl of 2026-12-07) is the first outside measure
+of what the shared head, sitemap and checks must get right. Its findings, the
+cause in T, and the fix (all in tarides/tarides.com#1257 unless noted):
+
+| Finding | Cause in T | Fix |
+|-|-|-|
+| Article page without Article schema (8 pages) | JSON-LD only on blog posts (`src/layout/structured_data.ml`, §4) | an Article node on case studies and research projects; the JSON-LD is a typed model with jsont codecs instead of an untyped tree |
+| Article page without machine-readable dates (8) | no publication date in case-study data: `date` is when the work happened | a `published` field, a `<time>` element, `datePublished`; a research project gives its span as `temporalCoverage` |
+| `dateModified` missing (9 posts) | no update date in the post model (§1) | an optional `updated` field, shown and emitted as `dateModified` only when set, rejected if not after `date`; set by hand on the five flagged posts whose body changed. Deriving it from git was measured and rejected: 187 of 228 posts would be dated by site-wide sweeps, and the other flagged posts changed only around the body |
+| no `lastmod` in the sitemap (§6) | not derived | a post's `updated` or `date`, a case study's `published`, a listing's newest publication date; `changefreq`, `priority` and the unused namespaces dropped |
+| Page with one internal inlink (7) | case studies and projects linked only from their index; page 2 of an archive only from page 1 | sibling lists on each, and research projects linked to and from their announcement posts; pagination accepted |
+| Internal link to a redirect (1) | a post linked `/newsletter/`, a redirect of T's own (`src/bin/middleware.ml`) | link the target |
+| robots.txt unreachable (2 hosts) | posts linked `data.tarides.com` and `sandmark.tarides.com`, both gone | links repointed or removed |
+| Redirect chain (1) | `http://www` → `https://www` → apex: Caddy's automatic HTTPS redirect runs before the www block | Caddy configuration, outside the site; fixed |
+| Changed pages not submitted to IndexNow (45) | no submission | a manifest of page digests built with the image and served by each deployment; the new server submits the pages whose digest differs from the live manifest fetched at build time |
+| Image over 1 MB (11) | animated GIFs of 1.1 to 16.7 MB in two posts: T resizes JPEG and PNG to WebP but serves a GIF as it is | MP4 videos of 0.2 to 1 MB at 1360 px; the server answers byte ranges, without which Safari plays no video |
+| Google shows another title (5) | the snapshot predates T's title change of 2026-12-02 on three; on two Google only drops the " \| Tarides" suffix | none: wait for the recrawl |
+
+Each fix has a test in T's `test/seo.ml` that failed on the defect: every
+internal link names a page, every indexable page has two inbound links,
+dated pages carry `<time datetime>`, articles carry an Article node, no GIF
+exceeds 1 MB, and every `related-posts` slug names a post.
+
+**Essential**: every row but the redirect chain and the titles follows from data the site already
+holds and applies to any of the three sites: dates on articles, an update
+date on posts, `lastmod`, structured data per page kind, links that resolve
+without a redirect, more than one way into each page, and telling engines
+what changed. **Accidental**: that each is fixed in T alone; P has `lastmod`
+already (§6), G has none of them.
+
 ## Summary
 
 Duplicated in all three, with each copy having different bugs:
