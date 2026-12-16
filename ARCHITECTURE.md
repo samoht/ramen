@@ -60,6 +60,12 @@ From the sites' own documents, constraints ramen must meet:
   content.
 - gazagnaire.org `NEXT.md`, owner rules: no wall clock in tests. Anything that
   depends on "today" takes it as an argument.
+- The search-engine audit of tarides.com (survey §13): articles carry
+  machine-readable publication and update dates, the sitemap carries
+  `lastmod`, every page kind has its structured data, internal links do not
+  go through a redirect, no page is reachable from a single link, and the
+  engines are told which pages changed. Ramen derives each of these from the
+  site value, so a site cannot forget one.
 
 ## How a site plugs in
 
@@ -88,7 +94,10 @@ From the site value ramen derives, in one place each:
   OpenGraph, twitter card, feed alternates, JSON-LD, stylesheet link;
 - one stylesheet from the utilities of every page, raw Markdown HTML included;
 - digest URLs for the stylesheet and every asset;
-- `sitemap.xml` from the indexable pages, `robots.txt` pointing at it;
+- `sitemap.xml` from the indexable pages, with `lastmod` where a date is
+  known, and `robots.txt` pointing at it;
+- the IndexNow key file and the manifest of page digests that tells the
+  next deployment which pages changed;
 - the RSS feeds;
 - for static output, the file each path is written to; for Dream, the route
   and cache headers of each path.
@@ -104,7 +113,7 @@ responsive images on tarides.com) until a second site needs it.
 
 | Library | Package | Depends on | Does |
 |---------|---------|------------|------|
-| `ramen` | `ramen` | ptime, markup, cmarkit, hilite, tw, tw.html | everything pure: content model, Markdown, head, pages, feeds, sitemap, stylesheet, the rendered file list |
+| `ramen` | `ramen` | ptime, markup, cmarkit, hilite, tw, tw.html, jsont, jsont.bytesrw | everything pure: content model, Markdown, head, pages, feeds, sitemap, IndexNow manifest, stylesheet, the rendered file list |
 | `ramen.unix` | `ramen` | `ramen`, unix | read assets from disk, write a site to a directory |
 | `ramen_dream` | `ramen-dream` | `ramen`, dream | serve a site |
 | `ramen.search` | `ramen` | brr, js_of_ocaml | the client-side filter, compiled by the site to JavaScript |
@@ -166,7 +175,7 @@ module Post : sig
 
   val v : ?slug:string -> ?authors:string list -> ?tags:string list ->
     ?description:string -> ?image:string -> ?image_alt:string ->
-    ?draft:bool -> ?link:string -> ?meta:Frontmatter.t ->
+    ?draft:bool -> ?link:string -> ?updated:Date.t -> ?meta:Frontmatter.t ->
     title:string -> date:Date.t -> string -> t
   val of_frontmatter : body:string -> Frontmatter.t -> (t, [ `Msg of string ]) result
   val of_string : string -> (t, [ `Msg of string ]) result
@@ -181,6 +190,9 @@ module Post : sig
   val image_alt : t -> string option
   val draft : t -> bool
   val link : t -> string option   (** original URL of an external post *)
+  val updated : t -> Date.t option
+  (** when the substance last changed; never defaults to [date] *)
+  val lastmod : t -> Date.t       (** [updated], else [date] *)
   val meta : t -> Frontmatter.t   (** every field, for the site's own *)
   val body : t -> string          (** Markdown *)
   val is_published : today:Date.t -> t -> bool
@@ -190,7 +202,12 @@ end
 
 A post is the fields every site has (survey §1); site-specific fields
 (`seo-title`, `refs`, `repos`, `synopsis`) are read from `Post.meta` by the
-site. Authors are names; resolving a name to a team page is site data.
+site. `updated` is the one field no site had: the audit (survey §13) asks
+every article for an update date, and the sitemap, the JSON-LD and the page
+all derive from it, so it lives in the post rather than in `meta`. It is set
+by hand when a post's substance changes, and `of_frontmatter` rejects one
+that is not after `date`. Authors are names; resolving a name to a team page
+is site data.
 `Frontmatter` reports malformed YAML as an error instead of rewriting it, as
 `Surgery` does today.
 
@@ -230,11 +247,19 @@ Highlighting moves to build time for gazagnaire.org (survey §2).
 ```ocaml
 module Json_ld : sig
   type t
-  type value = String of string | List of value list | Obj of (string * value) list
-  val v : string -> (string * value) list -> t    (** @type and fields *)
+  (** A node of the graph: one of the schema.org types below. *)
+
   val organization : id:string -> name:string -> url:string ->
     ?logo:string -> ?same_as:string list -> unit -> t
-  val blog_posting : url:string -> publisher:string -> Post.t -> t
+  val blog_posting : url:string -> publisher:string -> image:string -> Post.t -> t
+  (** datePublished from [Post.date], dateModified from [Post.updated] *)
+
+  val article : ?date_published:Date.t -> ?temporal_coverage:Date.t * Date.t option ->
+    url:string -> publisher:string -> headline:string -> description:string ->
+    image:string -> unit -> t
+  (** a page that reads as an article but is not a post, such as a case
+      study; no date is claimed unless given *)
+
   val to_string : t list -> string                (** @graph, safe in <script> *)
 end
 
@@ -261,8 +286,12 @@ A page's path is given by the site verbatim (`/blog/x/`, `/blog/x`,
 `/blog/x.html` all exist today, survey §3). `Head` carries what differs per
 page; `Site` adds what is site-wide (title format, feed alternates, the
 stylesheet link, the canonical URL from the base URL and the path). The
-JSON-LD writer is tarides.com's (`src/layout/structured_data.ml`), with its
-escaping of `<`, `>` and `&`.
+JSON-LD writer is tarides.com's (`src/layout/structured_data.ml`): since
+survey §13 a typed model of the node kinds with jsont codecs, so a node
+cannot lose a field or misspell a key, plus the escaping of `<`, `>` and `&`
+that keeps it safe inside `<script>`. There is no untyped escape hatch: a
+node kind a second site needs is added here. Headlines over 110 characters
+are cut on a word, since Google drops longer ones.
 
 ### Assets, stylesheet, search
 
@@ -326,6 +355,46 @@ site's choice, made by the list it passes. The sitemap percent-encodes path
 segments and writes `lastmod` when known; it drops `changefreq`, `priority`
 and the unused namespaces. robots.txt drops `Host:`.
 
+`lastmod` is derived, never typed in, because an engine trusts it only while
+it stays accurate (survey §13): `Site` gives a page whose head is
+`` `Article p `` the date `Post.lastmod p`, and a listing passes
+`Page.html ~lastmod` the newest `Post.date` it shows (a listing shows the
+publication date, so an update does not change it); P's sitemap already
+does the latter (survey §6). A page with no such date gets no `lastmod`.
+
+```ocaml
+module Indexnow : sig
+  val key_file : key:string -> Page.t       (** served at /<key>.txt *)
+
+  type manifest
+  val manifest : Site.t -> manifest
+  (** the digest of each indexable page's body, by URL *)
+
+  val manifest_file : manifest -> Page.t    (** served at /indexnow-manifest.json *)
+  val manifest_of_string : string -> (manifest, string) result
+  val urls : manifest -> string list
+  val changed : previous:manifest -> manifest -> string list
+  (** URLs new or changed since [previous] *)
+
+  val body : host:string -> key:string -> string list -> string
+end
+```
+
+IndexNow wants changed URLs only, and neither a server nor a static
+directory keeps state between deployments. So each deployment serves the
+manifest of its pages' digests, and the next one is compared with the live
+manifest, fetched before it replaces the live site. The digest is over the
+page's body, not the whole document: the head links the stylesheet at its
+digest URL, and a stylesheet change would otherwise mark every page as
+changed. Fetching the live manifest and posting the submission are I/O:
+`Ramen_dream` posts on the first request for the site's own host, reading the
+previous manifest from a file the image build fetched; a static site does
+both in its deploy script. Both requests retry, and reading the live site
+never fails a build: without a readable previous manifest (the site down, or
+an error page served in its place) every page is submitted, a superset of
+the changed ones, and the log says why. tarides.com#1257 is the first implementation
+(`src/pages/indexnow.ml`, `src/indexnow`, `src/bin/indexnow.ml`).
+
 ### The site and its files
 
 ```ocaml
@@ -347,10 +416,14 @@ end
 
 module Check : sig
   type error
-  val run : Site.t -> error list
+  val run : ?max_asset:int -> Site.t -> error list
   (** Missing title or description, more than one h1, internal link or
-      image to no path of the site, class tw does not know, feed or
-      sitemap that does not parse. *)
+      image to no path of the site, internal link to a redirect, redirect
+      to a redirect, indexable page linked from fewer than two other pages,
+      dated page without a <time datetime> or whose JSON-LD node lacks its
+      date, article page without an Article or BlogPosting node, asset that
+      is served unresized (a GIF, a video) over [max_asset] bytes (default
+      1 MB), class tw does not know, feed or sitemap that does not parse. *)
   val pp_error : Format.formatter -> error -> unit
 end
 ```
@@ -359,7 +432,18 @@ end
 serving both start from it, so they cannot drift (survey §11: tarides.com's
 `extract` and parsimoni.co's `deploy` are the same program twice).
 `Check.run` turns the HTML tests that tarides.com alone has (survey §12) into
-something every site runs with `dune test`.
+something every site runs with `dune test`. The audit's findings that the
+site value can show (survey §13) are checks too, so they fail a test instead
+of waiting for the next crawl: a link to a path in `Site.redirects`, a
+redirect whose target is itself redirected, an indexable page with fewer
+than two inbound links (a later page of a paginated listing is exempt: its
+one link from the previous page is what pagination means), a dated page
+whose date a crawler cannot read, and an oversized asset. Requiring every
+internal link to name a page subsumes the redirect check and catches a
+missing trailing slash. Links to other hosts need the network and stay with
+gazagnaire.org's link checker. tarides.com's `test/seo.ml` runs each of
+these today (#1257); each was seen failing on the defect it targets, which
+also caught a test passing on stale generated data.
 
 ## `ramen.unix` and `ramen_dream`
 
@@ -378,8 +462,10 @@ end
 module Ramen_dream : sig
   val handler : Ramen.Site.t -> Dream.handler
   (** Each path of [Site.files], with [immutable] caching on digest paths,
-      compression, HEAD, the site's redirects, a trailing-slash redirect when
-      only the other form exists, and the not-found page. *)
+      compression, HEAD, single byte ranges (Safari plays a <video> only
+      from a server that answers them), the site's redirects, a
+      trailing-slash redirect when only the other form exists, and the
+      not-found page. *)
 
   val run : ?port:int -> ?livereload:bool -> Ramen.Site.t -> unit
 end
@@ -393,12 +479,15 @@ the same site), not by rewriting links to relative ones (survey §3).
 
 ## Order of the extraction
 
-1. `Date`, `Feed`, `Sitemap`, `Robots`, `Frontmatter`, `Post` (this branch).
-2. `Markdown` and `Json_ld`, then `Head`, `Page`, `Asset`, `Stylesheet`,
-   `Site`, `Ramen_unix`: enough to move parsimoni.co, whose generator is the
+1. `Date`, `Feed`, `Sitemap`, `Robots`, `Frontmatter`, `Post` and `Json_ld`
+   (the typed model from tarides.com#1257).
+2. `Markdown`, then
+   `Head`, `Page`, `Asset`, `Stylesheet`, `Site` with derived `lastmod`,
+   `Ramen_unix`: enough to move parsimoni.co, whose generator is the
    smallest copy of tarides.com's.
-3. `Check`, then tarides.com onto `Ramen_dream`, deleting `src/gen`,
-   `src/kv`, `src/extract`, `src/css` and the class registry.
+3. `Check` with the audit's checks, `Indexnow`, then tarides.com onto
+   `Ramen_dream`, deleting `src/gen`, `src/kv`, `src/extract`, `src/css`,
+   `src/indexnow` and the class registry.
 4. `ramen.search`, then gazagnaire.org: `Post` from `blogs.yaml`, the head,
    the stylesheet, build-time highlighting, and the sitemap and robots.txt it
    does not have today.
