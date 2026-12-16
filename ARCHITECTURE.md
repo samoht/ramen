@@ -483,6 +483,14 @@ end
 
 module Check : sig
   type error
+  val accessibility : path:string -> string -> error list
+  (** Element without an accessible name (link, button, form control,
+      drawing), image without alt, frame without title, document without
+      lang, duplicate id, ARIA reference to a missing id, unknown ARIA
+      attribute or role, hidden element that takes the focus, skipped heading
+      level, not exactly one main landmark, unnamed navigation among several,
+      positive tabindex, list child that is not an item. *)
+
   val run : ?max_asset:int -> Site.t -> error list
   (** Missing title or description, more than one h1, internal link or
       image to no path of the site, internal link to a redirect, redirect
@@ -511,6 +519,13 @@ missing trailing slash. Links to other hosts need the network and stay with
 gazagnaire.org's link checker. tarides.com's `test/seo.ml` runs each of
 these today (#1257); each was seen failing on the defect it targets, which
 also caught a test passing on stale generated data.
+
+`Check.accessibility` exists already, since it needs one page and no
+`Site`: the rules of tarides.com's `test/accessibility.ml` (#1303), over the
+HTML of one document. `Check.run` applies it to every page of a site, so an
+unnamed button or a dangling `aria-controls` fails `dune test` on all three
+sites. The known ARIA attributes and roles are WAI-ARIA 1.2's, not the subset
+one site happens to use.
 
 ## `ramen.unix` and `ramen_dream`
 
