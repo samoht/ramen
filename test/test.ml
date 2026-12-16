@@ -12,4 +12,5 @@ let () =
       Test_indexnow.suite;
       Test_html_to_markdown.suite;
       Test_accept.suite;
+      Test_llms_txt.suite;
     ]

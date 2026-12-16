@@ -420,6 +420,48 @@ ramen reads no clock, so the server gives its times. tarides.com#1257 is the
 first implementation, #1305 adds the status and #1306 the dates
 (`src/pages/indexnow.ml`, `src/indexnow`, `src/bin/indexnow.ml`).
 
+### Markdown alternates and llms.txt
+
+```ocaml
+module Html_to_markdown : sig
+  val of_html : base:string -> string -> string
+  (** the [main] element of a rendered page as Markdown *)
+end
+
+module Accept : sig
+  val quality : string list -> string -> int
+  val prefers_markdown : string list -> bool
+end
+
+module Llms_txt : sig
+  type entry
+  val entry : ?description:string -> title:string -> string -> entry
+  type section
+  val section : string -> entry list -> section
+  val optional : entry list -> section
+  val to_string : ?summary:string -> ?details:string list -> title:string ->
+    section list -> string
+end
+```
+
+Assistants and AI search tools read pages rather than show them. Every page
+with content has a Markdown version, served at the page's path followed by
+`index.md` and at the page's own path in answer to a request that prefers
+`text/markdown`; the HTML head names it with
+`<link rel="alternate" type="text/markdown">`. The Markdown is derived from
+the rendered HTML, not from the source, so the two versions say the same thing
+and a page built from data rather than from a Markdown file has one too. A
+response that varies on `Accept` sends `Vary: Accept`, and the Markdown one
+names the page with `Link: <url>; rel="canonical"`, so that a search engine
+indexes the page and not its copy. `/llms.txt` is the index of those versions:
+the site's pages, the latest posts, and the blog listing under `Optional`,
+whose Markdown version lists every post, so the index stays short.
+`Html_to_markdown` uses lambdasoup, which reads HTML with markup.
+tarides.com#1302 is the first implementation (`src/pages/markdown.ml`,
+`Pages.llms_txt`, `Handler.wants_markdown`); `Head`, `Site` and `Ramen_dream`
+are to derive the alternate link, the `index.md` paths and the two headers
+from these modules.
+
 ### The site and its files
 
 ```ocaml
