@@ -63,6 +63,27 @@ let whole_document () =
     (Ramen.Html_to_markdown.of_html ~base
        "<body><header><p>site</p></header><main><p>content</p></main></body>")
 
+(* Text that reads as Markdown syntax is escaped, as turndown does, so that the
+   Markdown says what the page shows; code is kept as it is. *)
+let test_escape () =
+  check "emphasis, links and code marks"
+    "a \\*b\\* \\_c\\_ \\[x\\] \\`y\\` \\\\\n" "<p>a *b* _c_ [x] `y` \\</p>";
+  check "an underscore inside a name" "js_of_ocaml and io_uring\n"
+    "<p>js_of_ocaml and io_uring</p>";
+  check "what would start a block" "1\\. not a list\n\n\\# not a heading\n"
+    "<p>1. not a list</p><p># not a heading</p>";
+  check "a quote, a rule and a list item" "\\> a\n\n\\- b\n\n\\+ c\n\n\\=d\n"
+    "<p>&gt; a</p><p>- b</p><p>+ c</p><p>=d</p>";
+  check "link text and image descriptions"
+    "[\\[1\\]](https://example.org/n)\n\n\
+     ![a \\[b\\]](https://example.org/c.png)\n"
+    "<p><a href=\"/n\">[1]</a></p><p><img src=\"/c.png\" alt=\"a [b]\"></p>";
+  check "code is kept" "Call `a_b*c` and `` x`y ``.\n"
+    "<p>Call <code>a_b*c</code> and <code>x`y</code>.</p>";
+  Alcotest.(check string)
+    "escape" "\\[a\\] \\_b"
+    (Ramen.Html_to_markdown.escape "[a] _b")
+
 let suite =
   ( "html_to_markdown",
     [
@@ -70,5 +91,6 @@ let suite =
       Alcotest.test_case "code" `Quick test_code;
       Alcotest.test_case "links" `Quick test_links;
       Alcotest.test_case "left out" `Quick test_left_out;
+      Alcotest.test_case "escape" `Quick test_escape;
       Alcotest.test_case "whole document" `Quick whole_document;
     ] )

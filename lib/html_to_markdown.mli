@@ -15,4 +15,13 @@ val of_html : base:string -> string -> string
     carries [data-handle], such as one to a person's account, reads as
     [@handle], a link that wraps a heading, as a card does, puts its address on
     that heading, and a link that starts with [/] is made absolute with [base],
-    as in [https://example.org]. *)
+    as in [https://example.org]. Text is escaped by {!escape}; code is kept as
+    it is. *)
+
+val escape : string -> string
+(** [escape s] is the text [s] as Markdown that reads as [s], by the rules of
+    {{:https://github.com/mixmark-io/turndown}turndown}: a backslash before the
+    marks of emphasis, code and links, and before what would start a block at
+    the start of [s]. An underscore between two letters or digits, as in
+    [js_of_ocaml], is left alone: CommonMark never reads it as emphasis, and a
+    reader copying the name would copy the backslash. *)

@@ -86,6 +86,57 @@ let collapse s =
   if !space then Buffer.add_char b ' ';
   Buffer.contents b
 
+(* Text that would read as Markdown syntax gets a backslash, by turndown's
+   rules: the marks of emphasis, code and links anywhere, and what would start a
+   block (a list item, a heading, a quote, a fence, a setext underline) at the
+   start of the text. An underscore between two letters or digits is left alone,
+   as in [js_of_ocaml]: CommonMark never reads it as emphasis, and a reader
+   copying the name would copy the backslash. *)
+let escape s =
+  let n = String.length s in
+  let b = Buffer.create (n + 8) in
+  let alnum i =
+    i >= 0 && i < n
+    &&
+    match s.[i] with
+    | 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' -> true
+    | _ -> false
+  in
+  String.iteri
+    (fun i c ->
+      (match c with
+      | '_' when alnum (i - 1) && alnum (i + 1) -> ()
+      | '\\' | '*' | '_' | '`' | '[' | ']' -> Buffer.add_char b '\\'
+      | _ -> ());
+      Buffer.add_char b c)
+    s;
+  let s = Buffer.contents b in
+  let n = String.length s in
+  let starts prefix = String.starts_with ~prefix s in
+  let run c =
+    let rec go i = if i < n && s.[i] = c then go (i + 1) else i in
+    go 0
+  in
+  let digits =
+    let rec go i =
+      if i < n && s.[i] >= '0' && s.[i] <= '9' then go (i + 1) else i
+    in
+    go 0
+  in
+  let hashes = run '#' in
+  if starts "-" || starts "+ " || starts "=" || starts ">" || starts "~~~" then
+    "\\" ^ s
+  else if hashes >= 1 && hashes <= 6 && hashes < n && s.[hashes] = ' ' then
+    "\\" ^ s
+  else if
+    digits > 0 && digits + 1 < n && s.[digits] = '.' && s.[digits + 1] = ' '
+  then String.sub s 0 digits ^ "\\" ^ String.sub s digits (n - digits)
+  else s
+
+(* Code is literal: its delimiter is a backtick, or two with a space inside when
+   the code holds one. *)
+let code s = if String.contains s '`' then "`` " ^ s ^ " ``" else "`" ^ s ^ "`"
+
 let absolute ~base url =
   let n = String.length url in
   if n > 0 && url.[0] = '/' && not (n > 1 && url.[1] = '/') then base ^ url
@@ -129,26 +180,26 @@ let image ~base ~in_link el =
     | None -> false
   in
   match attribute "src" el with
-  | _ when in_link -> alt
+  | _ when in_link -> escape alt
   | Some src when alt <> "" && shown ->
-      Printf.sprintf "![%s](%s)" alt (absolute ~base src)
+      Printf.sprintf "![%s](%s)" (escape alt) (absolute ~base src)
   | _ -> ""
 
 let rec inline ~base ~in_link node =
   match element node with
-  | None -> collapse (String.concat "" (texts node))
+  | None -> escape (collapse (String.concat "" (texts node)))
   | Some el when hidden el -> ""
   | Some el -> (
       (* What assistive technology reads for [el]: its label when it has one,
          and its content otherwise. A person's account stands for their name. *)
       let text ~in_link =
         match (attribute "data-handle" el, attribute "aria-label" el) with
-        | Some h, _ -> "@" ^ h
-        | None, Some l -> l
+        | Some h, _ -> escape ("@" ^ h)
+        | None, Some l -> escape l
         | None, None -> (
             let t = inlines ~base ~in_link (children el |> to_list) in
             match (String.trim t, attribute "title" el) with
-            | "", Some title -> title
+            | "", Some title -> escape title
             | _ -> t)
       in
       let wrap mark =
@@ -158,7 +209,10 @@ let rec inline ~base ~in_link node =
       | "br" -> " "
       | "strong" | "b" -> wrap "**"
       | "em" | "i" -> wrap "*"
-      | "code" -> wrap "`"
+      | "code" -> (
+          match String.trim (collapse (String.concat "" (texts el))) with
+          | "" -> ""
+          | t -> code t)
       | "img" -> image ~base ~in_link el
       | "a" -> (
           let t = String.trim (text ~in_link:true) in
@@ -269,7 +323,9 @@ let rec block ~base ~link el =
   | "iframe" -> (
       match attribute "src" el with
       | Some src ->
-          let t = Option.value (attribute "title" el) ~default:"Video" in
+          let t =
+            escape (Option.value (attribute "title" el) ~default:"Video")
+          in
           [ Printf.sprintf "[%s](%s)" t (absolute ~base src) ]
       | None -> [])
   | "blockquote" -> (

@@ -35,7 +35,7 @@ val to_string :
   string
 (** [to_string ?summary ?details ~title sections] is the llms.txt of the site
     [title], summarised by [summary], with the paragraphs [details], then
-    [sections] in order. A section without entries is left out. In a link's
-    text, a backslash or square bracket is escaped with a backslash so that a
-    title cannot end the link, and a line break in a description or the summary
-    becomes a space. *)
+    [sections] in order. A section without entries is left out. A link's text is
+    escaped by {!Html_to_markdown.escape}, as the text of a page is, so that a
+    title cannot end the link or read as emphasis, and a line break in a
+    description or the summary becomes a space. *)
