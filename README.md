@@ -42,6 +42,9 @@ and the line rather than a post that silently loses its date.
   bodies absolute, so feed readers show images and links correctly.
 - `Ramen.Sitemap` and `Ramen.Robots`: `sitemap.xml` and `robots.txt`.
 - `Ramen.Date`: calendar days as writers type them and as feeds need them.
+- `Ramen.Tracker`: Plausible, Google Analytics, HubSpot and Common Room,
+  loaded after the page so they never hold its load event, with their
+  queues ready at once so early events are kept.
 
 ### What it will do
 
