@@ -14,4 +14,5 @@ let () =
       Test_accept.suite;
       Test_llms_txt.suite;
       Test_check.suite;
+      Test_tracker.suite;
     ]
