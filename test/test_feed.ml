@@ -140,6 +140,17 @@ let empty () =
     "description defaults to the title" [ "Example" ]
     (Xml_check.texts ~element:"description" rss)
 
+(* A control character makes the whole document invalid XML, as does malformed
+   UTF-8: the first is dropped, the second read as a replacement character. *)
+let invalid_chars () =
+  let rss = feed [ item ~title:"a\x00b\x0Bc\td\xFFe" "<p>x\x01y</p>" ] in
+  Xml_check.well_formed rss;
+  Alcotest.(check (list string))
+    "title"
+    [ "Example"; "abc\td\u{FFFD}e" ]
+    (Xml_check.texts ~element:"title" rss);
+  Alcotest.(check string) "content" "<p>xy</p>" (content_of "<p>x\x01y</p>")
+
 let suite =
   ( "feed",
     [
@@ -150,4 +161,5 @@ let suite =
       Alcotest.test_case "guid" `Quick guid;
       Alcotest.test_case "channel" `Quick channel;
       Alcotest.test_case "empty" `Quick empty;
+      Alcotest.test_case "invalid characters" `Quick invalid_chars;
     ] )
