@@ -138,6 +138,78 @@ let article () =
         (str [ "datePublished" ] a)
   | _ -> Alcotest.fail "one node expected"
 
+(* Each step is a ListItem at its position from 1, home page first. *)
+let breadcrumbs () =
+  let _, _, nodes =
+    graph
+      [
+        Ramen.Json_ld.breadcrumb_list
+          [ ("Home", site ^ "/"); ("Blog", site ^ "/blog/") ];
+      ]
+  in
+  match nodes with
+  | [ l ] -> (
+      Alcotest.(check (option string))
+        "type" (Some "BreadcrumbList") (str [ "@type" ] l);
+      match find [ "itemListElement" ] l with
+      | Some (Array ([ a; b ], _)) ->
+          let int path j =
+            match find path j with
+            | Some (Number (n, _)) -> Some (int_of_float n)
+            | _ -> None
+          in
+          Alcotest.(check (option int)) "first" (Some 1) (int [ "position" ] a);
+          Alcotest.(check (option int)) "second" (Some 2) (int [ "position" ] b);
+          Alcotest.(check (option string))
+            "name" (Some "Blog") (str [ "name" ] b);
+          Alcotest.(check (option string))
+            "item"
+            (Some (site ^ "/blog/"))
+            (str [ "item" ] b)
+      | _ -> Alcotest.fail "two steps expected")
+  | _ -> Alcotest.fail "one node expected"
+
+(* A service names who provides it and offers no price; a course says how long
+   it takes and what it costs. *)
+let offers () =
+  let org = site ^ "/#organization" in
+  let _, _, nodes =
+    graph
+      [
+        Ramen.Json_ld.service
+          ~id:(site ^ "/services/#support")
+          ~name:"Support" ~provider:org "Help with your systems.";
+        Ramen.Json_ld.course ~days:3 ~price:("2400", "EUR")
+          ~id:(site ^ "/training/#intro")
+          ~name:"Intro" ~provider:org "Three days of OCaml.";
+      ]
+  in
+  match nodes with
+  | [ s; c ] ->
+      Alcotest.(check (option string))
+        "service" (Some "Service") (str [ "@type" ] s);
+      Alcotest.(check (option string))
+        "provider" (Some org)
+        (str [ "provider"; "@id" ] s);
+      Alcotest.(check (option string))
+        "url"
+        (Some (site ^ "/services/#support"))
+        (str [ "url" ] s);
+      Alcotest.(check bool) "no offer" true (find [ "offers" ] s = None);
+      Alcotest.(check (option string))
+        "course" (Some "Course") (str [ "@type" ] c);
+      Alcotest.(check (option string))
+        "days" (Some "P3D") (str [ "timeRequired" ] c);
+      Alcotest.(check (option string))
+        "price" (Some "2400")
+        (str [ "offers"; "price" ] c);
+      Alcotest.(check (option string))
+        "currency" (Some "EUR")
+        (str [ "offers"; "priceCurrency" ] c);
+      Alcotest.(check (option string))
+        "description" (Some "Three days of OCaml.") (str [ "description" ] c)
+  | _ -> Alcotest.fail "two nodes expected"
+
 (* A title containing "</script>" must not end the element. *)
 let script_safe () =
   let p = Ramen.Post.v ~title:"a </script> & b" ~date:(date "2026-01-01") "" in
@@ -165,4 +237,6 @@ let suite =
       Alcotest.test_case "headline" `Quick headline;
       Alcotest.test_case "article" `Quick article;
       Alcotest.test_case "script safe" `Quick script_safe;
+      Alcotest.test_case "breadcrumbs" `Quick breadcrumbs;
+      Alcotest.test_case "offers" `Quick offers;
     ] )

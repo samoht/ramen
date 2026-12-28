@@ -31,11 +31,26 @@ type article = {
   publisher : ref;
 }
 
+(* One step of a breadcrumb trail, at [position] from 1. *)
+type list_item = { position : int; name : string; item : string }
+
+type offering = {
+  id : string;
+  name : string;
+  description : string;
+  provider : ref;
+  days : int option;
+  price : (string * string) option;
+}
+
 type t =
   | Organization of entity
   | Person of entity
   | Article of article
   | Blog_posting of article
+  | Breadcrumb_list of list_item list
+  | Service of offering
+  | Course of offering
 
 let ref_jsont =
   let open Jsont.Object in
@@ -91,7 +106,8 @@ let article_jsont =
   |> mem "mainEntityOfPage" Jsont.string ~enc:(fun (a : article) -> a.url)
   |> mem "url" Jsont.string ~enc:(fun (a : article) -> a.url)
   |> mem "headline" Jsont.string ~enc:(fun a -> a.headline)
-  |> opt_mem "description" Jsont.string ~enc:(fun a -> a.description)
+  |> opt_mem "description" Jsont.string ~enc:(fun (a : article) ->
+      a.description)
   |> mem "image" Jsont.string ~enc:(fun a -> a.image)
   |> opt_mem "datePublished" Jsont.string ~enc:(fun a -> a.date_published)
   |> opt_mem "dateModified" Jsont.string ~enc:(fun a -> a.date_modified)
@@ -100,6 +116,50 @@ let article_jsont =
   |> mem "keywords" (Jsont.list Jsont.string) ~dec_absent:[]
        ~enc_omit:(( = ) []) ~enc:(fun a -> a.keywords)
   |> mem "publisher" ref_jsont ~enc:(fun a -> a.publisher)
+  |> finish
+
+let list_item_jsont =
+  let open Jsont.Object in
+  map ~kind:"ListItem" (fun _ position name item -> { position; name; item })
+  |> mem "@type" Jsont.string ~enc:(fun _ -> "ListItem")
+  |> mem "position" Jsont.int ~enc:(fun (i : list_item) -> i.position)
+  |> mem "name" Jsont.string ~enc:(fun (i : list_item) -> i.name)
+  |> mem "item" Jsont.string ~enc:(fun (i : list_item) -> i.item)
+  |> finish
+
+let breadcrumb_list_jsont =
+  let open Jsont.Object in
+  map ~kind:"BreadcrumbList" Fun.id
+  |> mem "itemListElement" (Jsont.list list_item_jsont) ~enc:Fun.id
+  |> finish
+
+(* Search engines list a course as paid or free by [category]. *)
+let price_jsont =
+  let open Jsont.Object in
+  map ~kind:"Offer" (fun _ price currency _ -> (price, currency))
+  |> mem "@type" Jsont.string ~enc:(fun _ -> "Offer")
+  |> mem "price" Jsont.string ~enc:fst
+  |> mem "priceCurrency" Jsont.string ~enc:snd
+  |> mem "category" Jsont.string ~enc:(fun (p, _) ->
+      if Float.of_string_opt p = Some 0. then "Free" else "Paid")
+  |> finish
+
+let days_jsont =
+  Jsont.map ~kind:"duration"
+    ~dec:(fun s -> Scanf.sscanf s "P%dD%!" Fun.id)
+    ~enc:(Printf.sprintf "P%dD") Jsont.string
+
+let offering_jsont ~kind =
+  let open Jsont.Object in
+  map ~kind (fun id _ name description provider days price ->
+      { id; name; description; provider; days; price })
+  |> mem "@id" Jsont.string ~enc:(fun (o : offering) -> o.id)
+  |> mem "url" Jsont.string ~enc:(fun (o : offering) -> o.id)
+  |> mem "name" Jsont.string ~enc:(fun (o : offering) -> o.name)
+  |> mem "description" Jsont.string ~enc:(fun o -> o.description)
+  |> mem "provider" ref_jsont ~enc:(fun o -> o.provider)
+  |> opt_mem "timeRequired" days_jsont ~enc:(fun o -> o.days)
+  |> opt_mem "offers" price_jsont ~enc:(fun o -> o.price)
   |> finish
 
 let node_jsont =
@@ -116,15 +176,38 @@ let node_jsont =
   let blog_posting =
     Case.map "BlogPosting" article_jsont ~dec:(fun a -> Blog_posting a)
   in
+  let breadcrumb_list =
+    Case.map "BreadcrumbList" breadcrumb_list_jsont ~dec:(fun l ->
+        Breadcrumb_list l)
+  in
+  let service =
+    Case.map "Service" (offering_jsont ~kind:"Service") ~dec:(fun o ->
+        Service o)
+  in
+  let course =
+    Case.map "Course" (offering_jsont ~kind:"Course") ~dec:(fun o -> Course o)
+  in
   let enc_case = function
     | Organization o -> Case.value organization o
     | Person p -> Case.value person p
     | Article a -> Case.value article a
     | Blog_posting a -> Case.value blog_posting a
+    | Breadcrumb_list l -> Case.value breadcrumb_list l
+    | Service o -> Case.value service o
+    | Course o -> Case.value course o
   in
   map ~kind:"node" Fun.id
   |> case_mem "@type" Jsont.string ~enc:Fun.id ~enc_case
-       Case.[ make organization; make person; make article; make blog_posting ]
+       Case.
+         [
+           make organization;
+           make person;
+           make article;
+           make blog_posting;
+           make breadcrumb_list;
+           make service;
+           make course;
+         ]
   |> finish
 
 let graph_jsont =
@@ -202,6 +285,19 @@ let article ?date_published ?temporal_coverage ~url ~publisher ~headline
     (article_node ~description ?date_published ?temporal_coverage
        ~author:[ by_id publisher ]
        ~url ~publisher ~title:headline ~image ())
+
+let breadcrumb_list trail =
+  Breadcrumb_list
+    (List.mapi (fun i (name, item) -> { position = i + 1; name; item }) trail)
+
+let offering ?days ?price ~id ~name ~provider description =
+  { id; name; description; provider = by_id provider; days; price }
+
+let service ~id ~name ~provider description =
+  Service (offering ~id ~name ~provider description)
+
+let course ?days ?price ~id ~name ~provider description =
+  Course (offering ?days ?price ~id ~name ~provider description)
 
 (* Inside a <script>, a literal "</script>" would end the element early. These
    three characters only occur inside JSON strings, where the escape means the

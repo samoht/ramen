@@ -62,6 +62,29 @@ val article :
     [publisher]. No date is claimed unless given: [temporal_coverage] is the
     span of the work, open-ended when its end is [None]. *)
 
+val breadcrumb_list : (string * string) list -> t
+(** [breadcrumb_list trail] is the trail of [(name, url)] steps from the home
+    page down to the page it is on, which search engines show in place of the
+    page's URL. *)
+
+val service : id:string -> name:string -> provider:string -> string -> t
+(** [service ~id ~name ~provider description] is the service [name] described at
+    the URL [id], such as the section of a page, provided by the node named
+    [provider]. *)
+
+val course :
+  ?days:int ->
+  ?price:string * string ->
+  id:string ->
+  name:string ->
+  provider:string ->
+  string ->
+  t
+(** [course ~id ~name ~provider description] is the course [name], as
+    {!service}. [days] is how many days it takes and [price] its
+    [(amount, currency)], such as [("2400", "EUR")]: a price of [0] lists it as
+    free. *)
+
 val to_string : t list -> string
 (** [to_string nodes] is the graph of [nodes], with [<], [>] and [&] escaped so
     that it can be the content of a [<script>] element. *)
