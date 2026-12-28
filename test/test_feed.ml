@@ -151,6 +151,27 @@ let invalid_chars () =
     (Xml_check.texts ~element:"title" rss);
   Alcotest.(check string) "content" "<p>xy</p>" (content_of "<p>x\x01y</p>")
 
+(* A summary is the description readers list, and the whole post goes in
+   content:encoded. *)
+let summary () =
+  let rss =
+    feed
+      [
+        Ramen.Feed.item ~summary:"A & short one." ~title:"A post"
+          ~link:"https://example.org/blog/post.html" ~date:(date "2026-12-02")
+          "<p>The whole post.</p>";
+      ]
+  in
+  Xml_check.well_formed rss;
+  Alcotest.(check (list string))
+    "descriptions"
+    [ "Example"; "A & short one." ]
+    (Xml_check.texts ~element:"description" rss);
+  Alcotest.(check (list string))
+    "content"
+    [ "<p>The whole post.</p>" ]
+    (Xml_check.texts ~element:"encoded" rss)
+
 let suite =
   ( "feed",
     [
@@ -162,4 +183,5 @@ let suite =
       Alcotest.test_case "channel" `Quick channel;
       Alcotest.test_case "empty" `Quick empty;
       Alcotest.test_case "invalid characters" `Quick invalid_chars;
+      Alcotest.test_case "summary" `Quick summary;
     ] )

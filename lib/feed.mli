@@ -10,6 +10,7 @@ type item
 
 val item :
   ?id:string ->
+  ?summary:string ->
   ?authors:string list ->
   ?categories:string list ->
   title:string ->
@@ -25,6 +26,10 @@ val item :
     embedded (the watch page, for a YouTube video); and [style] attributes,
     which readers strip, are removed. [content] is parsed as HTML, so text that
     only looks like markup, as in a code example, is left as it is.
+
+    [summary] is the text readers list the item with; when given, [content] goes
+    in [content:encoded], which readers show when the item is opened, and
+    otherwise in the [description] readers list.
 
     [id] (defaults to [link]) is the item's [guid]: readers recognise an item
     they have seen by it, so a site whose URLs changed passes the old one.
