@@ -1,5 +1,6 @@
 type item = {
   id : string option;
+  summary : string option;
   authors : string list;
   categories : string list;
   title : string;
@@ -150,8 +151,9 @@ let item_html ~base html =
 
 (* -- Values ------------------------------------------------------------- *)
 
-let item ?id ?(authors = []) ?(categories = []) ~title ~link ~date content =
-  { id; authors; categories; title; link; date; content }
+let item ?id ?summary ?(authors = []) ?(categories = []) ~title ~link ~date
+    content =
+  { id; summary; authors; categories; title; link; date; content }
 
 let v ?description ?language ~title ~link ~self items =
   { title; link; self; description; language; items }
@@ -173,8 +175,12 @@ let add_item b (i : item) =
   if i.authors <> [] then element b "dc:creator" (String.concat ", " i.authors);
   List.iter (element b "category") i.categories;
   element b "pubDate" (Date.to_rfc822 i.date);
-  Printf.bprintf b "<description>%s</description>\n"
-    (Xml.cdata (item_html ~base:i.link i.content));
+  let content = Xml.cdata (item_html ~base:i.link i.content) in
+  (match i.summary with
+  | None -> Printf.bprintf b "<description>%s</description>\n" content
+  | Some s ->
+      element b "description" s;
+      Printf.bprintf b "<content:encoded>%s</content:encoded>\n" content);
   Buffer.add_string b "</item>\n"
 
 let newest items =
@@ -190,6 +196,7 @@ let to_rss t =
   Buffer.add_string b "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
   Buffer.add_string b
     "<rss version=\"2.0\" xmlns:atom=\"http://www.w3.org/2005/Atom\" \
+     xmlns:content=\"http://purl.org/rss/1.0/modules/content/\" \
      xmlns:dc=\"http://purl.org/dc/elements/1.1/\">\n";
   Buffer.add_string b "<channel>\n";
   element b "title" t.title;
